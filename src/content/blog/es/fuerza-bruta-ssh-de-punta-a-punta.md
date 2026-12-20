@@ -53,43 +53,46 @@ Esa es la materia prima. El SIEM nunca ve "una fuerza bruta": ve un chorro de fa
 
 ## Qué saltó
 
-El decoder de sshd de Wazuh etiqueta cada línea, y el ruleset por defecto reacciona en dos etapas:
+El decoder de sshd de Wazuh etiqueta cada línea, y el ruleset por defecto escala en tres pasos:
 
-- Cada fallo individual casa con una **regla de nivel bajo**: `5710` para un usuario inválido, `5716` para una contraseña fallida. Las dos son nivel 5. Por sí solas **no generan alerta**; si lo hicieran, cada error de tecleo en cada servidor te despertaría de noche.
-- Cuando los fallos se acumulan, salta la regla agregada **`5720` — "Multiple authentication failures"** en nivel 10. En la regla de fábrica son ocho fallos dentro de dos minutos.
+- Cada fallo individual casa con una **regla de nivel bajo**: `5760`, "sshd: authentication failed", nivel 5. Por sí solo **no genera alerta**; si lo hiciera, cada error de tecleo en cada servidor te despertaría de noche.
+- Cuando los fallos se acumulan desde un mismo origen, salta la regla agregada **`5763` — "sshd: brute force trying to get access to the system"** en nivel 10.
+- Y como mi lista traía la contraseña correcta, el login terminó entrando. Eso disparó **`40112` — "Multiple authentication failures followed by a success"** en nivel 12. Esta es la que importa: el momento en que la fuerza bruta dejó de ser ruido y se volvió brecha.
 
-Ese evento de nivel 10 es el que de verdad llega al tablero:
+Esos eventos escalados son los que de verdad llegan al tablero:
 
 ```json
 {
-  "rule": { "id": "5720", "level": 10,
-            "description": "sshd: Multiple authentication failures." },
-  "data": { "srcip": "10.20.9.10", "srcuser": "deploy" },
+  "rule": { "id": "40112", "level": 12,
+            "description": "Multiple authentication failures followed by a success." },
+  "data": { "srcuser": "deploy" },
   "agent": { "name": "srv01" }
 }
 ```
 
-<div class="figure-placeholder">
-  <span class="ph-tag">Tu captura</span>
-  <div class="ph-text">La alerta 5720 en el panel de Wazuh, de tu propia corrida en el lab — captúrala y pégala aquí antes de publicar.</div>
-</div>
+<figure>
+  <img src="/blog/ssh-brute-force/wazuh-alert.jpg" alt="Eventos de Wazuh para srv01: fallos de autenticación 5760 repetidos, la regla 5763 de fuerza bruta en nivel 10, y la regla 40112 — múltiples fallos seguidos de un éxito — en nivel 12" />
+  <figcaption>La corrida real en srv01: los fallos (5760) se agregan en la alerta de fuerza bruta (5763), y el login exitoso dispara la 40112 en nivel 12.</figcaption>
+</figure>
 
 Ataque ruidoso, detección limpia. Si me quedara aquí, parecería que el SIEM tiene cubierto el SSH. No lo tiene.
 
 ## Qué se quedó callado
 
-Reinicio el laboratorio y lanzo el mismo ataque con un solo cambio: lo hago lento.
+La versión ruidosa la corrí. La lenta no — no hizo falta, porque el hueco aquí es aritmético, no de suerte.
+
+Cambia una sola opción y el mismo ataque se frena:
 
 ```bash
 hydra -l deploy -P rockyou-top1000.txt ssh://10.20.0.20 -t 1 -W 45
 ```
 
-Un hilo, 45 segundos de espera entre intentos. Cada fallo sigue cayendo en `auth.log`. Cada fallo sigue casando con la regla `5716`. Pero la regla agregada cuenta fallos **dentro de una ventana** —ocho en dos minutos— y a un intento cada 45 segundos esa ventana nunca se llena. `5720` nunca salta.
+Un hilo, 45 segundos de espera entre intentos. Cada fallo sigue cayendo en el log, y cada uno sigue casando con la regla `5760`. Pero `5763` y `40112` son reglas de frecuencia: saltan con los fallos —y el éxito que viene después— acumulados **dentro de una ventana**. A un intento cada 45 segundos, esa ventana nunca se llena. Los fallos llegan, se registran en nivel 5, y nunca escalan. Mil intentos, ninguna alerta, mientras el atacante tenga paciencia.
 
-El resultado: mil intentos de contraseña, cero alertas. El tablero se queda en verde mientras el ataque corre durante horas. Esta es la parte que mi lado ofensivo vuelve evidente: lo primero que haces contra una regla de frecuencia es ponerte por debajo de su frecuencia. El umbral que frena al bot es un número publicado, y un atacante paciente simplemente se queda debajo.
+Esta es la parte que mi lado ofensivo vuelve evidente: lo primero que haces contra una regla de frecuencia es ponerte por debajo de su frecuencia. El umbral que frena al bot es un número publicado, y un atacante paciente simplemente se queda debajo.
 
 <figure>
-  <img src="/blog/ssh-brute-force/window.svg" alt="Dos líneas de tiempo: el ataque rápido llena la ventana de dos minutos y dispara la regla 5720; el ataque lento se queda por debajo del umbral y no genera alerta" />
+  <img src="/blog/ssh-brute-force/window.svg" alt="Dos líneas de tiempo: el ataque rápido llena la ventana y dispara la regla 5763; el ataque lento se queda por debajo del umbral y no genera alerta" />
   <figcaption>Los mismos mil intentos. La ventana de frecuencia solo ve "demasiados, demasiado rápido".</figcaption>
 </figure>
 
@@ -100,7 +103,7 @@ El resultado: mil intentos de contraseña, cero alertas. El tablero se queda en 
 No quiero un umbral más listo; quiero una detección que no dependa de la velocidad. Tres cambios, todos escritos donde una reinstalación del laboratorio no los borre (`local_rules.xml` y el `agent.conf` compartido del manager, nunca en el agente):
 
 1. **Una regla de ventana larga.** Una regla propia que cuente fallos de una misma IP de origen durante 30 minutos, no dos. No atrapará el error de tecleo aislado, pero sí 40 fallos de una dirección, por muy espaciados que vengan.
-2. **Alertar sobre el éxito tras el fallo.** El evento que nunca debería estar callado es un inicio de sesión *exitoso* desde una IP que venía fallando. Ese es el momento en que la fuerza bruta se volvió brecha, y es independiente del ritmo.
+2. **Apóyate en la regla de éxito-tras-fallo.** Wazuh ya trae justo esto: `40112`, "múltiples fallos de autenticación seguidos de un éxito", nivel 12. Es la alerta SSH de mayor valor que tienes, así que conéctala a tus notificaciones y amplía su ventana de correlación, porque los fallos de un atacante lento y su éxito final pueden caer fuera del intervalo por defecto.
 3. **Mirar también el borde.** Envía los logs de pfSense al mismo manager. Un ataque espaciado que se esconde en el ruido del host sigue siendo una sola fuente golpeando un puerto en la frontera.
 
 Y una respuesta activa que bloquee la IP de origen en el firewall en cuanto salte la regla de ventana larga: así el atacante lento recibe el mismo trato que el rápido.

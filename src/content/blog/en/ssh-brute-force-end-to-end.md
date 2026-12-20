@@ -53,43 +53,46 @@ That's the raw material. The SIEM never sees "a brute force" — it sees a strea
 
 ## What fired
 
-Wazuh's sshd decoder tags each line, and the stock ruleset reacts in two stages:
+Wazuh's sshd decoder tags each line, and the stock ruleset escalates in three steps:
 
-- Each individual failure matches a **low-level rule** — `5710` for an invalid user, `5716` for a failed password. Both are level 5. On their own they raise **no alert**; if they did, every typo on every server would page you.
-- Once the failures pile up, the aggregate rule **`5720` — "Multiple authentication failures"** fires at level 10. In the stock rule that's eight failures inside two minutes.
+- Each individual failure matches a **low-level rule** — `5760`, "sshd: authentication failed", level 5. On its own it raises **no alert**; if it did, every typo on every server would page you.
+- Once the failures pile up from one source, the aggregate rule **`5763` — "sshd: brute force trying to get access to the system"** fires at level 10.
+- And because my wordlist held the right password, the login eventually went through. That tripped **`40112` — "Multiple authentication failures followed by a success"** at level 12. This is the one that matters: the moment the brute force stopped being noise and became a breach.
 
-That level-10 event is the one that actually reaches the dashboard:
+Those escalated events are what actually reach the dashboard:
 
 ```json
 {
-  "rule": { "id": "5720", "level": 10,
-            "description": "sshd: Multiple authentication failures." },
-  "data": { "srcip": "10.20.9.10", "srcuser": "deploy" },
+  "rule": { "id": "40112", "level": 12,
+            "description": "Multiple authentication failures followed by a success." },
+  "data": { "srcuser": "deploy" },
   "agent": { "name": "srv01" }
 }
 ```
 
-<div class="figure-placeholder">
-  <span class="ph-tag">Your screenshot</span>
-  <div class="ph-text">The 5720 alert in the Wazuh dashboard, from your own lab run — capture it and drop it in here before publishing.</div>
-</div>
+<figure>
+  <img src="/blog/ssh-brute-force/wazuh-alert.jpg" alt="Wazuh events for srv01: repeated 5760 authentication failures, rule 5763 brute force at level 10, and rule 40112 — multiple authentication failures followed by a success — at level 12" />
+  <figcaption>The real run on srv01: failures (5760) pile into a brute-force alert (5763), then the successful login trips 40112 at level 12.</figcaption>
+</figure>
 
 Loud attack, clean detection. If I stopped here it would look like the SIEM has SSH covered. It doesn't.
 
 ## What stayed quiet
 
-I reset the lab and run the same attack with one change — I slow it down:
+I ran the loud version. The slow one I didn't run — I didn't need to, because the gap here is arithmetic, not luck.
+
+Change one flag and the same attack throttles right down:
 
 ```bash
 hydra -l deploy -P rockyou-top1000.txt ssh://10.20.0.20 -t 1 -W 45
 ```
 
-One thread, a 45-second wait between attempts. Every failure still lands in `auth.log`. Every failure still matches rule `5716`. But the aggregate rule counts failures **inside a window** — eight in two minutes — and at one attempt every 45 seconds that window never fills. `5720` never fires.
+One thread, a 45-second wait between attempts. Every failure still lands in the log, and every one still matches rule `5760`. But `5763` and `40112` are frequency rules: they fire on failures — and the success that follows — piled up **inside a window**. At one attempt every 45 seconds, that window never fills. The failures arrive, get logged at level 5, and never escalate. A thousand guesses, no alert, for as long as the attacker is patient.
 
-The result: a thousand password guesses, zero alerts. The dashboard stays green while the attack runs for hours. This is the part my offensive background makes obvious — the first thing you do against a frequency rule is get under its frequency. The threshold that stops the bot is a published number, and a patient attacker just stays below it.
+This is the part my offensive background makes obvious — the first thing you do against a frequency rule is get under its frequency. The threshold that stops the bot is a published number, and a patient attacker just stays below it.
 
 <figure>
-  <img src="/blog/ssh-brute-force/window.svg" alt="Two timelines: a fast attack fills the two-minute window and triggers rule 5720; a slow attack stays under the threshold and raises no alert" />
+  <img src="/blog/ssh-brute-force/window.svg" alt="Two timelines: a fast attack fills the window and triggers rule 5763; a slow attack stays under the threshold and raises no alert" />
   <figcaption>Same thousand guesses. The frequency window only ever sees "too many, too fast."</figcaption>
 </figure>
 
@@ -100,7 +103,7 @@ The result: a thousand password guesses, zero alerts. The dashboard stays green 
 I don't want a cleverer threshold; I want a detection that doesn't depend on speed. Three changes, all written where a rebuild of the lab won't erase them (`local_rules.xml` and the manager's shared `agent.conf`, never on the agent itself):
 
 1. **A long-window rule.** A custom rule that counts failures from one source IP over 30 minutes, not two. It won't catch the single typo, but it will catch 40 failures from one address no matter how they're spaced.
-2. **Alert on success after failure.** The event that should never be quiet is a *successful* login from an IP that has been failing. That is the moment a brute force became a breach, and it's independent of rate.
+2. **Lean on the success-after-failure rule.** Wazuh already ships exactly this — `40112`, "multiple authentication failures followed by a success", level 12. It's the highest-value SSH alert you have, so wire it to your notifications and widen its correlation window, because a slow attacker's failures and eventual success can land outside the default span.
 3. **Watch the edge too.** Ship pfSense logs to the same manager. A spread-out attack that hides in host noise is still a single source hammering one port at the border.
 
 Then an active response to drop the source IP at the firewall once the long-window rule trips — so the slow attacker gets the same treatment as the fast one.
