@@ -10,9 +10,17 @@ part: 2
 tags: ["wazuh", "ssh", "detección", "siem", "fuerza bruta"]
 ---
 
-En el apunte anterior expliqué por qué todo aquí se reconstruye en un laboratorio aislado. Esta es la primera vez que esa regla rinde: voy a atacar un equipo, ver reaccionar al SIEM y, después, mostrarte el ataque que hace que el SIEM no diga absolutamente nada.
+Antes de entrar en materia, déjame decir para qué es todo esto.
 
-El objetivo es un sustituto del tipo de empresa con la que de verdad trabajo. Llamémosla **Meridian**, un operador logístico ficticio de tres personas con un servidor Linux accesible por SSH porque alguien, hace años, necesitó acceso remoto y nunca lo quitó. Todo lo de abajo corre sobre rangos nuevos `10.20.0.0/24` con cuentas sintéticas. Nada de esto toca una red real.
+Llevo años trabajando dentro de redes reales —infraestructura, endurecimiento, respuesta— y mi formación es cyber warfare: pensar como el que ataca. Este blog es donde pongo ese conocimiento a trabajar del otro lado, en abierto. La idea no es presumir herramientas: es documentar, paso a paso, cómo un equipo pequeño detecta lo que importa, sin un SOC de veinte personas ni un SIEM carísimo detrás.
+
+Cada entrada es un experimento completo: monto el ataque en un lab aislado, miro qué ve el SIEM, y escribo qué funcionó, qué no, y qué cambiaría antes de confiar en ello en producción. Nada sale de un entorno real; todo se reconstruye con empresa ficticia y datos sintéticos.
+
+¿Hasta dónde quiero llegar? A un playbook reproducible: que cualquiera con dos o tres personas y herramientas abiertas (Wazuh, pfSense, el stack que uso aquí) pueda tomar estas notas y montar detección que aguante a un atacante real, no solo a un bot. Empiezo por lo más común —una fuerza bruta SSH— porque si tu detección no atrapa eso bien, lo demás es decoración.
+
+Dicho esto, vamos al lab.
+
+El objetivo es un sustituto del tipo de empresa con la que trabajo. Llamémosla **Meridian**, un operador logístico de tres personas con un servidor Linux accesible por SSH porque alguien, hace años, necesitó acceso remoto y nunca lo quitó. Corre sobre rangos nuevos `10.20.0.0/24`.
 
 ## El montaje
 

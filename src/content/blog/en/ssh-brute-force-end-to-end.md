@@ -10,9 +10,17 @@ part: 2
 tags: ["wazuh", "ssh", "detection", "siem", "brute force"]
 ---
 
-Last time I explained why everything here is rebuilt in an isolated lab. This is the first time it pays off: I'm going to attack a box, watch the SIEM react, and then show you the attack that makes the SIEM say nothing at all.
+Before the technical part, let me say what all this is for.
 
-The target is a stand-in for the kind of shop I actually work with — call it **Meridian**, a fictitious three-person logistics operator with one Linux server reachable over SSH because someone, years ago, needed remote access and never took it away. Everything below runs on fresh `10.20.0.0/24` lab ranges with synthetic accounts. None of it touches a real network.
+I've spent years inside real networks — infrastructure, hardening, response — and my background is cyber warfare: thinking like the attacker. This blog is where I put that to work on the other side, in the open. The point isn't to show off tools. It's to document, step by step, how a small team catches what matters — without a twenty-person SOC or an expensive SIEM behind it.
+
+Every entry is a full experiment: I run the attack in an isolated lab, watch what the SIEM sees, and write down what worked, what didn't, and what I'd change before trusting it in production. Nothing comes from a live environment; it's all rebuilt with a fictitious company and synthetic data.
+
+How far do I want to take this? To a repeatable playbook — so anyone with two or three people and open tools (Wazuh, pfSense, the stack I use here) can take these notes and stand up detection that holds against a real attacker, not just a bot. I'm starting with the most common thing there is — an SSH brute force — because if your detection doesn't catch that cleanly, the rest is decoration.
+
+With that said, into the lab.
+
+The target is a stand-in for the kind of shop I work with — call it **Meridian**, a three-person logistics operator with one Linux server reachable over SSH because someone, years ago, needed remote access and never took it away. It all runs on fresh `10.20.0.0/24` lab ranges.
 
 ## The setup
 
