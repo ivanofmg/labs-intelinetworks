@@ -1,0 +1,56 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { getCollection, render } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog', ({ data }) =>
+    import.meta.env.PROD ? !data.draft : true
+  );
+  return posts.map((post) => ({
+    params: { lang: post.data.lang, slug: post.id.replace(/^(en|es)\//, '') },
+    props: { post },
+  }));
+}
+
+interface Props { post: CollectionEntry<'blog'>; }
+const { post } = Astro.props;
+const { Content } = await render(post);
+const lang = post.data.lang;
+
+// Link the language toggle to the sibling translation, if it exists.
+const all = await getCollection('blog');
+const sibling = all.find(
+  (p) => p.data.translationKey === post.data.translationKey && p.data.lang !== lang
+);
+const altUrl = sibling
+  ? `/${sibling.data.lang}/blog/${sibling.id.replace(/^(en|es)\//, '')}`
+  : `/${lang === 'en' ? 'es' : 'en'}/`;
+
+const fmt = (d: Date) =>
+  d.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-ES', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+
+const backLabel = lang === 'en' ? '← All notes' : '← Todos los apuntes';
+const metaBits = [fmt(post.data.pubDate)];
+if (post.data.series) {
+  metaBits.push(post.data.part ? `${post.data.series} · ${lang === 'en' ? 'Part' : 'Parte'} ${post.data.part}` : post.data.series);
+}
+---
+<Base title={`${post.data.title} — InteliNetworks Labs`} description={post.data.description} lang={lang} altUrl={altUrl}>
+  <article class="article">
+    <div class="wrap">
+      <a class="backlink" href={`/${lang}/`}>{backLabel}</a>
+      <header class="post-head">
+        <div class="post-meta" style="margin-top:18px">{metaBits.join('  ·  ')}</div>
+        <h1>{post.data.title}</h1>
+        <p class="post-sub">{post.data.description}</p>
+        {post.data.tags.length > 0 && (
+          <div class="tags">{post.data.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
+        )}
+      </header>
+      <div class="prose">
+        <Content />
+      </div>
+    </div>
+  </article>
+</Base>

@@ -1,0 +1,25 @@
+---
+interface Props {
+  lang: 'en' | 'es';
+  altUrl: string;
+}
+const { lang, altUrl } = Astro.props;
+const otherLabel = lang === 'en' ? 'Español' : 'English';
+---
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href={`/${lang}/`} aria-label="InteliNetworks Labs — home">
+      <svg class="mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="7" cy="9" r="2.4" fill="#2bd4c4" />
+        <circle cx="25" cy="7" r="2.1" fill="#2bd4c4" opacity="0.8" />
+        <circle cx="16" cy="18" r="2.8" fill="#38e0ff" />
+        <circle cx="8" cy="25" r="2.1" fill="#2bd4c4" opacity="0.8" />
+        <circle cx="24" cy="24" r="2.4" fill="#2bd4c4" />
+        <path d="M7 9 L16 18 L25 7 M16 18 L8 25 M16 18 L24 24" stroke="#2bd4c4" stroke-width="1.3" opacity="0.5" />
+      </svg>
+      <span><span class="inteli">Inteli</span><span class="networks">Networks</span></span>
+      <span class="labs">Labs</span>
+    </a>
+    <a class="lang-toggle" href={altUrl} hreflang={lang === 'en' ? 'es' : 'en'}>{otherLabel}</a>
+  </div>
+</header>

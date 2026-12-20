@@ -1,0 +1,73 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+
+export function getStaticPaths() {
+  return [{ params: { lang: 'en' } }, { params: { lang: 'es' } }];
+}
+
+const { lang } = Astro.params as { lang: 'en' | 'es' };
+
+const copy = {
+  en: {
+    eyebrow: 'Detection · Purple Team · Homelab',
+    h1a: 'Field notes from the',
+    h1b: 'lab, not the network.',
+    lede: 'Offense-informed defense for small teams. I run the attack in an isolated lab, then show how a two- or three-person team catches it — the log that mattered, the rule that fired, and the one that did not. Nothing here comes from a live client or employer environment.',
+    empty: 'First notes are being written. Check back shortly.',
+    title: 'InteliNetworks Labs — Detection & purple-team field notes',
+    desc: 'Offense-informed defense for small teams: detection engineering, SOC building and automation, rebuilt from scratch in an isolated lab.',
+    read: 'Read',
+  },
+  es: {
+    eyebrow: 'Detección · Purple Team · Laboratorio',
+    h1a: 'Apuntes del',
+    h1b: 'laboratorio, no de la red.',
+    lede: 'Defensa informada por el ataque, para equipos pequeños. Ejecuto el ataque en un laboratorio aislado y luego muestro cómo lo detecta un equipo de dos o tres personas: el log que importó, la regla que saltó y la que no. Nada de aquí sale de un entorno real de cliente o de empleador.',
+    empty: 'Los primeros apuntes se están escribiendo. Vuelve pronto.',
+    title: 'InteliNetworks Labs — Apuntes de detección y purple team',
+    desc: 'Defensa informada por el ataque, para equipos pequeños: ingeniería de detección, construcción de SOC y automatización, reconstruida desde cero en un laboratorio aislado.',
+    read: 'Leer',
+  },
+}[lang];
+
+const posts = (await getCollection('blog', ({ data }) =>
+  (import.meta.env.PROD ? !data.draft : true) && data.lang === lang
+)).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+const fmt = (d: Date) =>
+  d.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-ES', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+const slugOf = (id: string) => id.replace(/^(en|es)\//, '');
+const altUrl = `/${lang === 'en' ? 'es' : 'en'}/`;
+---
+<Base title={copy.title} description={copy.desc} lang={lang} altUrl={altUrl}>
+  <section class="hero">
+    <div class="wrap">
+      <span class="eyebrow">{copy.eyebrow}</span>
+      <h1>{copy.h1a} <span class="em">{copy.h1b}</span></h1>
+      <p class="lede">{copy.lede}</p>
+    </div>
+  </section>
+
+  <section class="list">
+    <div class="wrap">
+      {posts.length === 0 && <p class="post-desc">{copy.empty}</p>}
+      {posts.map((post) => {
+        const slug = slugOf(post.id);
+        const metaBits = [fmt(post.data.pubDate)];
+        if (post.data.series) metaBits.push(post.data.part ? `${post.data.series} · ${lang === 'en' ? 'Part' : 'Parte'} ${post.data.part}` : post.data.series);
+        return (
+          <a class="post-card" href={`/${lang}/blog/${slug}`}>
+            <div class="post-meta">{metaBits.join('  ·  ')}</div>
+            <h2 class="post-title">{post.data.title}</h2>
+            <p class="post-desc">{post.data.description}</p>
+            {post.data.tags.length > 0 && (
+              <div class="tags">{post.data.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
+            )}
+          </a>
+        );
+      })}
+    </div>
+  </section>
+</Base>

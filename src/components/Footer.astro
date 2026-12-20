@@ -1,0 +1,15 @@
+---
+interface Props { lang: 'en' | 'es'; }
+const { lang } = Astro.props;
+const year = new Date().getFullYear();
+const t = lang === 'en'
+  ? { tagline: 'Lab notes. Nothing from a live client or employer environment.', main: 'InteliNetworks', back: 'intelinetworks.com' }
+  : { tagline: 'Notas de laboratorio. Nada de un entorno real de cliente o empleador.', main: 'InteliNetworks', back: 'intelinetworks.com' };
+---
+<footer class="site-footer">
+  <div class="wrap row">
+    <span class="mono">© {year} {t.main} Labs</span>
+    <span class="mono" style="color:var(--faint)">{t.tagline}</span>
+    <a class="mono" href="https://intelinetworks.com" rel="noopener">↗ {t.back}</a>
+  </div>
+</footer>

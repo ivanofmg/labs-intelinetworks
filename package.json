@@ -1,0 +1,16 @@
+{
+  "name": "labs-intelinetworks",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "InteliNetworks Labs — bilingual purple-team / detection-engineering field notes.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "astro": "^5.7.0"
+  }
+}
