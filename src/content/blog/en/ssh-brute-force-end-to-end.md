@@ -3,7 +3,7 @@ title: "SSH brute force, end to end: what fired and what stayed quiet"
 description: "I point a brute-force tool at the lab's edge and follow it into the SIEM — the rule that fired, the one that didn't, and the slow attack that walks past both."
 lang: "en"
 pubDate: 2026-12-21
-draft: true
+draft: false
 translationKey: "ssh-brute-force-end-to-end"
 series: "Field Notes"
 part: 2
