@@ -10,3 +10,6 @@ node_modules/
 # os / editor
 .DS_Store
 Thumbs.db
+
+# netlify cli local state
+.netlify/

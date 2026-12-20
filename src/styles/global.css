@@ -139,3 +139,26 @@ a:hover { color: var(--accent-2); }
 
 .backlink { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
 .backlink:hover { color: var(--accent); }
+
+/* ---- Figures / images in posts ---- */
+.prose figure { margin: 1.9em 0; }
+.prose img {
+  display: block; width: 100%; height: auto;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2);
+}
+.prose figcaption {
+  margin-top: 10px; text-align: center;
+  font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--faint);
+}
+.figure-placeholder {
+  margin: 1.9em 0; padding: 30px 20px; text-align: center;
+  background: var(--bg-2); border: 1px dashed var(--border-strong); border-radius: var(--radius);
+  color: var(--muted);
+}
+.figure-placeholder .ph-tag {
+  display: inline-block; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--accent); border: 1px solid var(--border);
+  border-radius: 999px; padding: 3px 10px; margin-bottom: 10px;
+}
+.figure-placeholder .ph-text { font-size: 0.95rem; }
